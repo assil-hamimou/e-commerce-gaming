@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Plus, Flame, Sparkles } from 'lucide-react';
 import { Game } from '../types';
 import { useCart } from '../context/CartContext';
-import { GameArtwork } from './GameArtwork';
+import { GameCover } from './GameCover';
 
 interface GameCardProps {
   game: Game;
@@ -29,17 +29,7 @@ export const GameCard: React.FC<GameCardProps> = ({ game }) => {
       
       {/* Cover / Visual Area */}
       <Link to={`/game/${game.slug || game.id}`} aria-label={`Voir ${game.title}`} className="relative block aspect-[16/10] overflow-hidden bg-[#131B2B]">
-        {game.image ? (
-          <img
-            src={game.image.startsWith('http') ? game.image : `/assets/images/${game.image}`}
-            alt={game.title}
-            loading="lazy"
-            decoding="async"
-            className="h-full w-full object-cover transition-transform duration-700 ease-out group-hover:scale-[1.04]"
-          />
-        ) : (
-          <GameArtwork game={game} className="transition-transform duration-500 group-hover:scale-105" />
-        )}
+        <GameCover game={game} className="transition-transform duration-700 ease-out group-hover:scale-[1.04]" />
 
         {/* Floating Badges */}
         <div className="absolute top-3.5 left-3.5 flex flex-wrap gap-1.5 z-10">

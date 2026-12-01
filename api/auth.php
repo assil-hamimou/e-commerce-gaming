@@ -36,6 +36,7 @@ if ($method === 'POST') {
         $user = $stmt->fetch();
 
         if ($user && password_verify($password, $user['password'])) {
+            session_regenerate_id(true);
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['username'] = $user['username'];
             $_SESSION['role'] = $user['role'];
@@ -87,6 +88,7 @@ if ($method === 'POST') {
         $insert->execute([$username, $email, $hashedPassword, $firstName, $lastName]);
 
         $userId = $db->lastInsertId();
+        session_regenerate_id(true);
         $_SESSION['user_id'] = $userId;
         $_SESSION['username'] = $username;
         $_SESSION['role'] = 'client';

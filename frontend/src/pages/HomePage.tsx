@@ -4,6 +4,7 @@ import { Flame, Sparkles, ArrowRight, Layers, Trophy, KeyRound, Tag, CheckCircle
 import { Game, Category, Platform } from '../types';
 import { gamesApi, categoriesApi, platformsApi } from '../services/api';
 import { GameCard } from '../components/GameCard';
+import { GameCover } from '../components/GameCover';
 
 export const HomePage: React.FC = () => {
   const [featuredGames, setFeaturedGames] = useState<Game[]>([]);
@@ -114,11 +115,7 @@ export const HomePage: React.FC = () => {
                 className="group relative isolate flex min-h-[360px] overflow-hidden rounded-[28px] border border-white/15 bg-[#182236] shadow-2xl transition-transform duration-300 hover:-translate-y-1"
               >
                 {featuredGames[0].image ? (
-                  <img
-                    src={featuredGames[0].image.startsWith('http') ? featuredGames[0].image : `/assets/images/${featuredGames[0].image}`}
-                    alt=""
-                    className="absolute inset-0 -z-20 h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
-                  />
+                  <GameCover game={featuredGames[0]} alt="" className="absolute inset-0 -z-20 transition-transform duration-700 group-hover:scale-105" />
                 ) : (
                   <>
                     <div className="hero-art-backdrop absolute inset-0 z-0" />

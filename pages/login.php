@@ -10,6 +10,9 @@ if (isset($_SESSION['user_id'])) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken($_POST['_csrf'] ?? null)) {
+        $error = 'Session expirée. Rechargez la page puis réessayez.';
+    } else {
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
 
@@ -22,6 +25,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $user = $stmt->fetch();
 
         if ($user && password_verify($password, $user['password'])) {
+            session_regenerate_id(true);
             $_SESSION['user_id'] = $user['id'];
             $_SESSION['username'] = $user['username'];
             $_SESSION['role'] = $user['role'];
@@ -36,6 +40,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         } else {
             $error = 'Email ou mot de passe incorrect.';
         }
+    }
     }
 }
 
@@ -57,6 +62,7 @@ include '../includes/header.php';
         <?php endif; ?>
 
         <form method="POST">
+            <input type="hidden" name="_csrf" value="<?= htmlspecialchars(csrfToken()) ?>">
             <div class="form-group">
                 <label>Email</label>
                 <input type="email" name="email" class="form-control" placeholder="votre@email.com" required

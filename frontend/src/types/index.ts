@@ -98,6 +98,8 @@ export interface Order {
   user_id: number;
   total: number | string;
   status: 'pending' | 'processing' | 'shipped' | 'delivered' | 'cancelled';
+  payment_status: 'pending' | 'paid';
+  codes_emailed_at?: string | null;
   shipping_address: string;
   payment_method?: string;
   created_at: string;

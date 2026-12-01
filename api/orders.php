@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/cors.php';
+require_once __DIR__ . '/../app/Services/OrderMailer.php';
 
 $db = getDB();
 $method = $_SERVER['REQUEST_METHOD'];
@@ -97,13 +98,14 @@ if ($method === 'POST') {
             INSERT INTO order_items (order_id, game_id, quantity, unit_price) 
             VALUES (?, ?, ?, ?)
         ");
-        $stockReduce = $db->prepare("
-            UPDATE games SET stock = GREATEST(0, stock - ?) WHERE id = ?
-        ");
+        $stockReduce = $db->prepare('UPDATE games SET stock = stock - ? WHERE id = ? AND stock >= ?');
 
         foreach ($cartItems as $item) {
+            $stockReduce->execute([(int)$item['quantity'], (int)$item['game_id'], (int)$item['quantity']]);
+            if ($stockReduce->rowCount() !== 1) {
+                throw new RuntimeException('Le stock de « ' . $item['title'] . ' » est insuffisant.');
+            }
             $itemInsert->execute([$orderId, $item['game_id'], $item['quantity'], $item['price']]);
-            $stockReduce->execute([$item['quantity'], $item['game_id']]);
         }
 
         // Clear cart
@@ -115,14 +117,24 @@ if ($method === 'POST') {
 
         $db->commit();
 
+        $emailSent = OrderMailer::sendOrderReceived([
+            'id' => $orderId,
+            'email' => $shippingAddress,
+            'total' => $total,
+            'items' => array_map(static function ($item) { return ['title' => $item['title'], 'quantity' => $item['quantity']]; }, $cartItems),
+        ]);
+
         sendJson([
             'success' => true,
-            'message' => 'Commande validée avec succès !',
+            'message' => $emailSent ? 'Commande enregistrée. Un e-mail de confirmation a été envoyé.' : 'Commande enregistrée. L’e-mail de confirmation n’a pas pu être envoyé pour le moment.',
             'order_id' => $orderId,
-            'total' => $total
+            'total' => $total,
+            'email_sent' => $emailSent,
         ], 201);
     } catch (Exception $e) {
-        $db->rollBack();
-        sendJson(['success' => false, 'message' => 'Erreur lors de la validation: ' . $e->getMessage()], 500);
+        if ($db->inTransaction()) $db->rollBack();
+        if ($e instanceof RuntimeException) sendJson(['success' => false, 'message' => $e->getMessage()], 409);
+        error_log('A2SIL order creation failed: ' . $e->getMessage());
+        sendJson(['success' => false, 'message' => 'Erreur lors de la validation de la commande.'], 500);
     }
 }

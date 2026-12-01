@@ -79,6 +79,8 @@ CREATE TABLE IF NOT EXISTS orders (
     status ENUM('pending','processing','shipped','delivered','cancelled') DEFAULT 'pending',
     shipping_address TEXT,
     payment_method VARCHAR(50),
+    payment_status ENUM('pending','paid') NOT NULL DEFAULT 'pending',
+    codes_emailed_at TIMESTAMP NULL DEFAULT NULL,
     created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
     FOREIGN KEY (user_id) REFERENCES users(id)
 );
@@ -92,6 +94,20 @@ CREATE TABLE IF NOT EXISTS order_items (
     unit_price DECIMAL(10,2) NOT NULL,
     FOREIGN KEY (order_id) REFERENCES orders(id),
     FOREIGN KEY (game_id) REFERENCES games(id)
+);
+
+-- Each row is one single-use digital product code ready for allocation after payment.
+CREATE TABLE IF NOT EXISTS product_codes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    game_id INT NOT NULL,
+    order_item_id INT NULL,
+    code_value VARCHAR(255) NOT NULL,
+    status ENUM('available','delivered') NOT NULL DEFAULT 'available',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_product_code (game_id, code_value),
+    INDEX available_codes (game_id, status),
+    FOREIGN KEY (game_id) REFERENCES games(id),
+    FOREIGN KEY (order_item_id) REFERENCES order_items(id)
 );
 
 -- Table des avis/reviews
@@ -168,9 +184,4 @@ INSERT INTO games (title, slug, description, short_description, price, stock, ca
 SELECT 'FC Coins', 'fc-coins', 'Crédits numériques pour EA SPORTS FC. La plateforme et le contenu dépendent de votre compte.', 'Crédits pour EA SPORTS FC', 100.00, 100, (SELECT id FROM categories WHERE slug = 'credits-de-jeu'), (SELECT id FROM platforms WHERE slug = 'ps5'), 'https://boostingmarket.com/images/games/fc-boost/packs/fc-coins-boost.webp', 'EA Sports', 'PEGI 3', FALSE, FALSE
 ON DUPLICATE KEY UPDATE title=VALUES(title), description=VALUES(description), price=VALUES(price), image=VALUES(image);
 
--- Compte administrateur A2SIL. Mot de passe initial : assil123.
-INSERT INTO users (username, email, password, first_name, last_name, role) VALUES
-('assil', 'assil@admin.ma', '$2y$12$eyqlGgOxJ7gs/a.W8GpyJOhLSQ4PM2Lr4Y5qGK6iDqEaDF7f8isx6', 'Assil', 'Admin', 'admin')
-ON DUPLICATE KEY UPDATE username=VALUES(username), password=VALUES(password), first_name=VALUES(first_name), last_name=VALUES(last_name), role='admin';
-
-UPDATE users SET username='assil', email='assil@admin.ma', password='$2y$12$eyqlGgOxJ7gs/a.W8GpyJOhLSQ4PM2Lr4Y5qGK6iDqEaDF7f8isx6', first_name='Assil', last_name='Admin', role='admin' WHERE email='admin@gamestore.fr';
+-- Create the admin with scripts/create_admin.php after you have configured private .env values.

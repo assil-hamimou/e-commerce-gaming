@@ -139,7 +139,7 @@ export const ordersApi = {
   getAll: () => request<{ success: boolean; message?: string; orders: Order[] }>('/orders.php'),
 
   create: (payload: { shipping_address: string; payment_method: string }) =>
-    request<{ success: boolean; message: string; order_id: number; total: number }>('/orders.php', {
+    request<{ success: boolean; message: string; order_id: number; total: number; email_sent: boolean }>('/orders.php', {
       method: 'POST',
       body: JSON.stringify(payload),
     }),

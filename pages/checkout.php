@@ -1,5 +1,6 @@
 <?php
 require_once '../config.php';
+require_once __DIR__ . '/../app/Services/OrderMailer.php';
 
 if (empty($_SESSION['user_id'])) {
     header('Location: login.php?redirect=checkout');
@@ -23,6 +24,9 @@ if (empty($items)) {
 $total = array_sum(array_map(static fn($item) => (float)$item['price'] * (int)$item['quantity'], $items));
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken($_POST['_csrf'] ?? null)) {
+        $error = 'Session expirée. Rechargez la page puis réessayez.';
+    } else {
     $email = trim($_POST['email'] ?? '');
 
     if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
@@ -53,13 +57,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
             $db->prepare('DELETE FROM cart WHERE user_id=?')->execute([$userId]);
             $db->commit();
-            $_SESSION['success'] = 'Commande #' . $orderId . ' enregistrée. Le paiement sera confirmé avec vous.';
+            $emailSent = OrderMailer::sendOrderReceived([
+                'id' => $orderId,
+                'email' => $email,
+                'total' => $total,
+                'items' => array_map(static function ($item) { return ['title' => $item['title'], 'quantity' => $item['quantity']]; }, $items),
+            ]);
+            $_SESSION['success'] = $emailSent
+                ? 'Commande #' . $orderId . ' enregistrée. Un e-mail de confirmation a été envoyé.'
+                : 'Commande #' . $orderId . ' enregistrée. L’e-mail de confirmation n’a pas pu être envoyé pour le moment.';
             header('Location: cart.php');
             exit;
         } catch (Throwable $exception) {
             if ($db->inTransaction()) $db->rollBack();
             $error = $exception instanceof RuntimeException ? $exception->getMessage() : 'La commande n’a pas pu être enregistrée. Réessayez.';
         }
+    }
     }
 }
 
@@ -85,6 +98,7 @@ include '../includes/header.php';
         </div>
 
         <form method="POST">
+            <input type="hidden" name="_csrf" value="<?= htmlspecialchars(csrfToken()) ?>">
             <label for="delivery-email">E-mail de réception</label>
             <input id="delivery-email" type="email" name="email" class="form-control" value="<?= htmlspecialchars($_POST['email'] ?? '') ?>" placeholder="nom@exemple.com" required>
             <p style="color:var(--text-muted); font-size:13px; margin:10px 0 18px;">La commande sera enregistrée et son paiement restera à confirmer.</p>

@@ -10,7 +10,14 @@ if (!isset($_SESSION['role']) || $_SESSION['role'] !== 'admin') {
 }
 
 $pageTitle = 'Administration';
-$viewData = (new AdminController(new AdminModel(getDB())))->handle($_GET, $_POST, $_SERVER['REQUEST_METHOD']);
+$isPost = $_SERVER['REQUEST_METHOD'] === 'POST';
+$adminController = new AdminController(new AdminModel(getDB()));
+if ($isPost && !verifyCsrfToken($_POST['_csrf'] ?? null)) {
+    $viewData = $adminController->handle($_GET, [], 'GET');
+    $viewData['message'] = '<div class="alert alert-error">Session expirée. Rechargez la page puis réessayez.</div>';
+} else {
+    $viewData = $adminController->handle($_GET, $_POST, $_SERVER['REQUEST_METHOD']);
+}
 extract($viewData, EXTR_SKIP);
 ?>
 <!DOCTYPE html>
@@ -192,7 +199,11 @@ extract($viewData, EXTR_SKIP);
                                     </span>
                                 </td>
                                 <td>
-                                    <a href="?action=delete_game&id=<?= $g['id'] ?>" class="btn btn-danger btn-sm" onclick="return confirm('Supprimer ce produit ?')">Supprimer</a>
+                                    <form method="POST" onsubmit="return confirm('Supprimer ce produit ?')">
+                                        <input type="hidden" name="_csrf" value="<?= htmlspecialchars(csrfToken()) ?>">
+                                        <input type="hidden" name="game_id" value="<?= (int)$g['id'] ?>">
+                                        <button type="submit" name="delete_game" class="btn btn-danger btn-sm">Supprimer</button>
+                                    </form>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
@@ -208,6 +219,7 @@ extract($viewData, EXTR_SKIP);
                         <button onclick="document.getElementById('addGameModal').classList.remove('open')" style="background: none; border: none; color: white; font-size: 20px; cursor: pointer;">✕</button>
                     </div>
                     <form method="POST">
+                        <input type="hidden" name="_csrf" value="<?= htmlspecialchars(csrfToken()) ?>">
                         <div class="d-grid-2">
                             <div class="form-group">
                                 <label>Titre *</label>
@@ -291,22 +303,32 @@ extract($viewData, EXTR_SKIP);
 
         <?php elseif ($action === 'stock'): ?>
             <div class="admin-header">
-                <h1 style="font-family: Orbitron; font-size: 22px;">Gestion du stock</h1>
-                <span style="color: var(--text-muted);">Ajoutez les quantités reçues pour un produit.</span>
+                <h1 style="font-family: Orbitron; font-size: 22px;">Stock & codes numériques</h1>
+                <span style="color: var(--text-muted);">Ajoutez les unités et les clés destinées à être envoyées après paiement.</span>
             </div>
             <div class="admin-table-panel">
                 <table class="data-table">
-                    <thead><tr><th>Produit</th><th>Stock actuel</th><th>Ajouter des unités</th></tr></thead>
+                    <thead><tr><th>Produit</th><th>Stock</th><th>Codes prêts</th><th>Ajouter le stock</th><th>Importer des codes (un par ligne)</th></tr></thead>
                     <tbody>
                         <?php foreach ($games_list as $g): ?>
                             <tr>
                                 <td style="font-weight: 600;"><?= htmlspecialchars($g['title']) ?></td>
                                 <td style="color: <?= (int)$g['stock'] > 0 ? 'var(--success)' : 'var(--danger)' ?>"><?= (int)$g['stock'] ?></td>
+                                <td><?= (int)$g['available_codes'] ?></td>
                                 <td>
                                     <form method="POST" action="?action=stock" style="display:flex;align-items:center;gap:8px;max-width:280px;">
+                                        <input type="hidden" name="_csrf" value="<?= htmlspecialchars(csrfToken()) ?>">
                                         <input type="hidden" name="game_id" value="<?= (int)$g['id'] ?>">
                                         <input type="number" name="stock_quantity" min="1" max="100000" step="1" class="form-control" placeholder="Quantité" required style="width:120px;">
                                         <button type="submit" name="add_stock" class="btn btn-primary btn-sm">Ajouter</button>
+                                    </form>
+                                </td>
+                                <td>
+                                    <form method="POST" action="?action=stock" style="display:grid;gap:6px;max-width:340px;">
+                                        <input type="hidden" name="_csrf" value="<?= htmlspecialchars(csrfToken()) ?>">
+                                        <input type="hidden" name="game_id" value="<?= (int)$g['id'] ?>">
+                                        <textarea name="product_codes" class="form-control" rows="2" placeholder="CODE-EXEMPLE-1&#10;CODE-EXEMPLE-2" aria-label="Codes numériques pour <?= htmlspecialchars($g['title']) ?>"></textarea>
+                                        <button type="submit" name="add_codes" class="btn btn-primary btn-sm">Importer les codes</button>
                                     </form>
                                 </td>
                             </tr>
@@ -321,7 +343,7 @@ extract($viewData, EXTR_SKIP);
             </div>
             <div class="admin-table-panel">
                 <table class="data-table">
-                    <thead><tr><th>#</th><th>Client</th><th>Articles</th><th>Total</th><th>Statut</th><th>Date</th><th>Modifier</th></tr></thead>
+                    <thead><tr><th>#</th><th>Client</th><th>Articles</th><th>Total</th><th>Paiement</th><th>Statut</th><th>Date</th><th>Actions</th></tr></thead>
                     <tbody>
                         <?php foreach ($recentOrders as $order): ?>
                             <tr>
@@ -334,10 +356,12 @@ extract($viewData, EXTR_SKIP);
                                     <?php if (empty($orderItems[$order['id']])): ?><span style="color:var(--text-muted)">Détails indisponibles</span><?php endif; ?>
                                 </td>
                                 <td style="color: var(--accent2); font-weight: 700;"><?= number_format($order['total'], 2) ?> DH</td>
+                                <td><span class="status-badge <?= $order['payment_status'] === 'paid' ? 'status-delivered' : 'status-pending' ?>"><?= $order['payment_status'] === 'paid' ? 'Payé' : 'En attente' ?></span></td>
                                 <td><span class="status-badge status-<?= $order['status'] ?>"><?= htmlspecialchars($statusLabels[$order['status']] ?? $order['status']) ?></span></td>
                                 <td style="color: var(--text-muted); font-size: 13px;"><?= date('d/m/Y H:i', strtotime($order['created_at'])) ?></td>
                                 <td>
                                     <form method="POST" class="admin-orders-form">
+                                        <input type="hidden" name="_csrf" value="<?= htmlspecialchars(csrfToken()) ?>">
                                         <input type="hidden" name="order_id" value="<?= $order['id'] ?>">
                                         <select name="status" class="form-control admin-status-select" aria-label="Nouveau statut pour la commande <?= (int)$order['id'] ?>">
                                             <?php foreach (['pending','processing','shipped','delivered','cancelled'] as $s): ?>
@@ -346,11 +370,18 @@ extract($viewData, EXTR_SKIP);
                                         </select>
                                         <button type="submit" name="update_order" class="btn btn-accent btn-sm">Enregistrer</button>
                                     </form>
+                                    <?php if ($order['payment_status'] !== 'paid' || empty($order['codes_emailed_at'])): ?>
+                                        <form method="POST" class="admin-orders-form" style="margin-top:6px;">
+                                            <input type="hidden" name="_csrf" value="<?= htmlspecialchars(csrfToken()) ?>">
+                                            <input type="hidden" name="order_id" value="<?= (int)$order['id'] ?>">
+                                            <button type="submit" name="confirm_payment" class="btn btn-primary btn-sm"><?= $order['payment_status'] === 'paid' ? 'Renvoyer les codes' : 'Confirmer paiement + envoyer' ?></button>
+                                        </form>
+                                    <?php endif; ?>
                                 </td>
                             </tr>
                         <?php endforeach; ?>
                         <?php if (empty($recentOrders)): ?>
-                            <tr><td colspan="7" style="text-align: center; color: var(--text-muted); padding: 40px;">Aucune commande</td></tr>
+                            <tr><td colspan="8" style="text-align: center; color: var(--text-muted); padding: 40px;">Aucune commande</td></tr>
                         <?php endif; ?>
                     </tbody>
                 </table>

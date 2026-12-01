@@ -40,12 +40,30 @@ INSERT INTO games (title, slug, description, short_description, price, stock, ca
 SELECT 'FC Coins', 'fc-coins', 'Crédits numériques pour EA SPORTS FC. La plateforme et le contenu dépendent de votre compte.', 'Crédits pour EA SPORTS FC', 100.00, 100, (SELECT id FROM categories WHERE slug='credits-de-jeu'), (SELECT id FROM platforms WHERE slug='ps5'), 'https://boostingmarket.com/images/games/fc-boost/packs/fc-coins-boost.webp', 'EA Sports', 'PEGI 3', FALSE, FALSE
 ON DUPLICATE KEY UPDATE title=VALUES(title), description=VALUES(description), price=VALUES(price), image=VALUES(image);
 
--- Set up the requested administrator account, retaining the existing admin user's orders.
-UPDATE users
-SET username='assil', email='assil@admin.ma', password='$2y$12$eyqlGgOxJ7gs/a.W8GpyJOhLSQ4PM2Lr4Y5qGK6iDqEaDF7f8isx6', first_name='Assil', last_name='Admin', role='admin'
-WHERE email='admin@gamestore.fr';
+-- Add payment tracking without rewriting existing order history.
+SET @payment_status_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='orders' AND COLUMN_NAME='payment_status');
+SET @payment_status_sql = IF(@payment_status_exists=0, 'ALTER TABLE orders ADD payment_status ENUM(''pending'',''paid'') NOT NULL DEFAULT ''pending''', 'SELECT 1');
+PREPARE payment_status_stmt FROM @payment_status_sql;
+EXECUTE payment_status_stmt;
+DEALLOCATE PREPARE payment_status_stmt;
 
-INSERT INTO users (username, email, password, first_name, last_name, role)
-SELECT 'assil', 'assil@admin.ma', '$2y$12$eyqlGgOxJ7gs/a.W8GpyJOhLSQ4PM2Lr4Y5qGK6iDqEaDF7f8isx6', 'Assil', 'Admin', 'admin'
-WHERE NOT EXISTS (SELECT 1 FROM users WHERE email='assil@admin.ma')
-ON DUPLICATE KEY UPDATE username='assil', password=VALUES(password), first_name='Assil', last_name='Admin', role='admin';
+SET @codes_emailed_exists = (SELECT COUNT(*) FROM information_schema.COLUMNS WHERE TABLE_SCHEMA=DATABASE() AND TABLE_NAME='orders' AND COLUMN_NAME='codes_emailed_at');
+SET @codes_emailed_sql = IF(@codes_emailed_exists=0, 'ALTER TABLE orders ADD codes_emailed_at TIMESTAMP NULL DEFAULT NULL', 'SELECT 1');
+PREPARE codes_emailed_stmt FROM @codes_emailed_sql;
+EXECUTE codes_emailed_stmt;
+DEALLOCATE PREPARE codes_emailed_stmt;
+
+CREATE TABLE IF NOT EXISTS product_codes (
+    id BIGINT AUTO_INCREMENT PRIMARY KEY,
+    game_id INT NOT NULL,
+    order_item_id INT NULL,
+    code_value VARCHAR(255) NOT NULL,
+    status ENUM('available','delivered') NOT NULL DEFAULT 'available',
+    created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
+    UNIQUE KEY unique_product_code (game_id, code_value),
+    INDEX available_codes (game_id, status),
+    FOREIGN KEY (game_id) REFERENCES games(id),
+    FOREIGN KEY (order_item_id) REFERENCES order_items(id)
+);
+
+-- Run `php scripts/create_admin.php` after setting the private admin values in .env.

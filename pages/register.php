@@ -11,6 +11,9 @@ if (isset($_SESSION['user_id'])) {
 }
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if (!verifyCsrfToken($_POST['_csrf'] ?? null)) {
+        $error = 'Session expirée. Rechargez la page puis réessayez.';
+    } else {
     $username = trim($_POST['username'] ?? '');
     $email = trim($_POST['email'] ?? '');
     $password = $_POST['password'] ?? '';
@@ -40,6 +43,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             exit;
         }
     }
+    }
 }
 
 include '../includes/header.php';
@@ -57,6 +61,7 @@ include '../includes/header.php';
         <?php endif; ?>
 
         <form method="POST">
+            <input type="hidden" name="_csrf" value="<?= htmlspecialchars(csrfToken()) ?>">
             <div class="d-grid-2">
                 <div class="form-group">
                     <label>Prénom</label>

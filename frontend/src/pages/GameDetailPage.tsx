@@ -5,7 +5,7 @@ import { Game, Review } from '../types';
 import { gamesApi } from '../services/api';
 import { useCart } from '../context/CartContext';
 import { GameCard } from '../components/GameCard';
-import { GameArtwork } from '../components/GameArtwork';
+import { GameCover } from '../components/GameCover';
 
 export const GameDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
@@ -97,15 +97,7 @@ export const GameDetailPage: React.FC = () => {
         {/* Cover / Visual */}
         <div className="lg:col-span-5">
           <div className="card-brand sticky top-28 relative flex aspect-[4/3] flex-col items-center justify-center overflow-hidden rounded-[28px] sm:aspect-square">
-            {game.image ? (
-              <img
-                src={game.image.startsWith('http') ? game.image : `/assets/images/${game.image}`}
-                alt={game.title}
-                className="w-full h-full object-cover"
-              />
-            ) : (
-              <GameArtwork game={game} />
-            )}
+            <GameCover game={game} />
 
             {/* Badges */}
             <div className="absolute top-4 left-4 flex flex-col gap-2">

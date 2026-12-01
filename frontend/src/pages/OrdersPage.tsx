@@ -192,6 +192,9 @@ export const OrdersPage: React.FC = () => {
                       {badge.icon}
                       {badge.label}
                     </span>
+                    <span className={`rounded-full border px-3 py-1 text-[11px] font-bold ${order.payment_status === 'paid' ? 'border-emerald-300/30 bg-emerald-300/10 text-emerald-200' : 'border-amber-300/30 bg-amber-300/10 text-amber-100'}`}>
+                      {order.payment_status === 'paid' ? 'Paiement confirmé' : 'Paiement en attente'}
+                    </span>
                     <span className="text-base font-extrabold text-[#CFEAE0]">
                       {total.toFixed(2)} DH
                     </span>

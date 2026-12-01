@@ -24,6 +24,7 @@ platforms    → Plateformes (PS5, Xbox, PC, Switch...)
 cart         → Panier (session ou compte)
 orders       → Commandes
 order_items  → Détails des commandes
+product_codes → Codes disponibles et livrés après paiement
 reviews      → Avis et notes des joueurs
 ```
 
@@ -99,24 +100,26 @@ Puis ouvrez votre navigateur sur : **http://localhost:5173**
    mysql -u root -p < database.sql
    ```
 
-3. **Créer et configurer la connexion** : copiez `config.example.php` vers `config.php`, puis adaptez les paramètres MySQL et l'URL du site :
-   ```php
-   define('DB_HOST', 'localhost');
-   define('DB_USER', 'root');
-   define('DB_PASS', '');         // Votre mot de passe MySQL
-   define('DB_NAME', 'gamestore_db');
-   define('SITE_URL', 'http://localhost/game-store');
-   ```
+3. **Configurer la base** : copiez `.env.example` vers `.env` et définissez les paramètres de base de données. `.env` est ignoré par Git.
 
-   Pour une base déjà installée, importer aussi `database_update.sql` afin d'ajouter les nouveaux produits et le compte administrateur A2SIL.
+   Pour une base déjà installée, importer aussi `database_update.sql` afin d'ajouter les nouveaux produits, le suivi des paiements et l'inventaire des codes numériques.
 
 4. **Accéder au site** :
    - Site : http://localhost/game-store
    - Administration : http://localhost/game-store/admin
 
-5. **Compte administrateur** :
-   - Email : `assil@admin.ma`
-   - Mot de passe : `assil123`
+5. **Créer ou renouveler le compte administrateur** : définissez `A2SIL_ADMIN_EMAIL`, `A2SIL_ADMIN_USERNAME` et un mot de passe fort dans `.env`, puis lancez `C:\xampp\php\php.exe scripts/create_admin.php`. Aucun identifiant ni mot de passe par défaut n'est livré dans les fichiers publics.
+
+6. **Configurer les e-mails** : créez un mot de passe d'application Gmail, puis renseignez `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM_ADDRESS` et `MAIL_ENABLED=true` dans `.env`. Installez les dépendances PHP avec `composer install`. La confirmation de commande et la livraison des codes utilisent ces paramètres SMTP; les codes partent uniquement après confirmation du paiement dans l'administration.
+
+## Démonstration rapide
+
+Le script de présentation minuté est dans [`docs/DEMO.md`](docs/DEMO.md).
+
+1. Dans **Administration → Stock**, importez un code de test par ligne pour un produit.
+2. Créez un compte client, ajoutez ce produit au panier et confirmez la commande avec un e-mail de réception.
+3. Dans **Administration → Commandes**, choisissez **Confirmer paiement + envoyer**. Le système attribue le code, marque le paiement payé et tente l'envoi de l'e-mail.
+4. Présentez le statut du paiement dans le tableau de bord et, avec SMTP configuré, montrez les deux e-mails reçus par le client.
 
 ## Produits inclus
 
@@ -133,11 +136,11 @@ Puis ouvrez votre navigateur sur : **http://localhost:5173**
 ## 🔧 Extensions possibles
 
 - [ ] Paiement Stripe / PayPal
-- [ ] Envoi d'emails (confirmation commande)
+- [x] E-mails de confirmation de commande et de remise des codes après paiement (SMTP à configurer)
 - [ ] Upload d'images pour les jeux
 - [ ] Wishlist (liste de souhaits)
 - [ ] Codes promo / coupons
-- [ ] Téléchargement de clés numériques
+- [x] Gestion des codes numériques en stock et livraison après paiement
 - [ ] API REST pour une app mobile
 - [ ] Newsletter
 

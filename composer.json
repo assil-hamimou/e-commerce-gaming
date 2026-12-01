@@ -1,0 +1,13 @@
+{
+  "name": "a2sil/game-store",
+  "description": "A2SIL PHP storefront backend and transactional email delivery",
+  "type": "project",
+  "require": {
+    "php": ">=7.4",
+    "phpmailer/phpmailer": "^6.10"
+  },
+  "config": {
+    "allow-plugins": {},
+    "sort-packages": true
+  }
+}

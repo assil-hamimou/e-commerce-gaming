@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
-import { X, ShoppingBag, Plus, Minus, Trash2, ArrowRight, ShieldCheck, CheckCircle2, Gamepad2 } from 'lucide-react';
+import { X, ShoppingBag, Plus, Minus, Trash2, ArrowRight, ShieldCheck, CheckCircle2 } from 'lucide-react';
 import { useCart } from '../context/CartContext';
 import { useAuth } from '../context/AuthContext';
 import { ordersApi } from '../services/api';
+import { GameCover } from './GameCover';
 
 export const CartDrawer: React.FC = () => {
   const { cart, isCartOpen, setIsCartOpen, updateQuantity, removeFromCart, clearCart, refreshCart } = useCart();
@@ -11,7 +12,7 @@ export const CartDrawer: React.FC = () => {
   const [isCheckingOut, setIsCheckingOut] = useState(false);
   const [shippingAddress, setShippingAddress] = useState('');
   const [orderSubmitting, setOrderSubmitting] = useState(false);
-  const [orderSuccess, setOrderSuccess] = useState<{ id: number; total: number } | null>(null);
+  const [orderSuccess, setOrderSuccess] = useState<{ id: number; total: number; emailSent: boolean } | null>(null);
   const [errorMsg, setErrorMsg] = useState('');
 
   if (!isCartOpen) return null;
@@ -32,7 +33,7 @@ export const CartDrawer: React.FC = () => {
       });
 
       if (res.success) {
-        setOrderSuccess({ id: res.order_id, total: res.total });
+        setOrderSuccess({ id: res.order_id, total: res.total, emailSent: res.email_sent });
         setIsCheckingOut(false);
         refreshCart();
       }
@@ -89,7 +90,7 @@ export const CartDrawer: React.FC = () => {
                 <p className="text-xs text-slate-300 leading-relaxed max-w-xs mx-auto">
                   Votre commande <span className="font-mono font-bold text-[#CFEAE0]">#{orderSuccess.id}</span> d'un montant de <span className="font-mono font-bold text-[#CFEAE0]">{orderSuccess.total.toFixed(2)} DH</span> a été enregistrée avec succès.
                 </p>
-                <p className="text-xs text-[#8ba8b4]">Le paiement reste à confirmer. Retrouvez l’avancement dans votre compte.</p>
+                <p className="text-xs text-[#8ba8b4]">{orderSuccess.emailSent ? 'Un e-mail de confirmation a été envoyé.' : 'La commande est enregistrée, mais le serveur e-mail doit encore être configuré.'} Le paiement reste à confirmer.</p>
                 <button
                   onClick={() => {
                     setOrderSuccess(null);
@@ -195,13 +196,7 @@ export const CartDrawer: React.FC = () => {
                   >
                     {/* Item Avatar */}
                     <div className="w-14 h-14 rounded-2xl bg-[#131B2B] border border-[#2F4A63] flex items-center justify-center text-xl shrink-0 overflow-hidden">
-                      {item.image ? (
-                        <img
-                          src={item.image.startsWith('http') ? item.image : `/assets/images/${item.image}`}
-                          alt={item.title}
-                          className="w-full h-full object-cover"
-                        />
-                      ) : <Gamepad2 className="w-6 h-6 text-[#5B91A3]" />}
+                      <GameCover game={item} alt={item.title} />
                     </div>
 
                     {/* Details */}
